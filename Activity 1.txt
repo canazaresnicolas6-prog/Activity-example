@@ -1,0 +1,581 @@
+"use strict";
+"use strict";
+"use strict";
+/* ===================================================== METACOGNITION QUEST Understanding the Self - Chapter III, Lesson 1 "Learning To Be a Better Learner" ===================================================== */
+
+// ---------- Canvas setup ----------
+const W = 240,
+  H = 400; // logical size (portrait, phone-friendly)
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+let scale = 1;
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+  canvas.style.width = W * scale + "px";
+  canvas.style.height = H * scale + "px";
+  canvas.width = Math.round(W * scale * dpr);
+  canvas.height = Math.round(H * scale * dpr);
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+}
+window.addEventListener("resize", resize);
+resize();
+
+// ---------- Colors & font ----------
+const C = {
+  bg: "#1a1a2e",
+  panel: "#16213e",
+  panel2: "#22305a",
+  line: "#0f3460",
+  accent: "#e94560",
+  gold: "#f5c518",
+  green: "#4ade80",
+  red: "#f87171",
+  blue: "#7dd3fc",
+  purple: "#c084fc",
+  orange: "#fb923c",
+  text: "#eaeaea",
+  dim: "#8a8fb0",
+};
+const FONT = '"Courier New", Courier, monospace';
+
+// ---------- Lesson content (from the book) ----------
+const TECH = [
+  {
+    name: "Knowing your limits",
+    color: C.blue,
+    text: "Be honest about what you know and what you do not know. Look at the scope and limits of your resources, then work with what you have right now.",
+  },
+  {
+    name: "Modifying your approach",
+    color: C.green,
+    text: "Notice when your strategy is not working. Try reading in 5-minute intervals instead of one sitting, or make your own summary or code instead of just highlighting.",
+  },
+  {
+    name: "Skimming",
+    color: C.gold,
+    text: "Browse for keywords, phrases and sentences. Check the introduction, abstract, table of contents, headings and conclusions for a quick overview.",
+  },
+  {
+    name: "Rehearsing",
+    color: C.orange,
+    text: "Retell what you learned in your own words, like imagining you are being interviewed. Add your own take, but keep the key concepts accurate.",
+  },
+  {
+    name: "Self-Test",
+    color: C.purple,
+    text: "Make your own quiz or challenge, like 50 free throws with 90% success. Then ask: What strategies did I use? How successful were they? How can I improve?",
+  },
+];
+
+const PAGES = [
+  {
+    title: "What is metacognition?",
+    color: C.accent,
+    body: 'Metacognition is "thinking about thinking" (Livingston, 1997).\n\nIt has two aspects:\n1) Self-appraisal: reflecting on your knowledge and abilities.\n2) Self-management: planning and adapting to learn or finish a task.',
+  },
+  ...TECH.map((t, i) => ({
+    title: i + 1 + ". " + t.name,
+    color: t.color,
+    body: t.text,
+  })),
+  {
+    title: "Other study tips",
+    color: C.blue,
+    body: "- Make an outline\n- Break tasks into smaller parts\n- Vary your subjects and add physical activity\n- Incubate ideas: draft, rest, revisit\n- Revise early, do not just cram\n- Engage: diagrams, notes, discussions",
+  },
+  {
+    title: "4 types of learners",
+    color: C.gold,
+    body: "Tacit: unaware of own thinking processes.\n\nAware: knows some strategies but does not plan to use them.\n\nStrategic: plans the course of action.\n\nReflective: reflects while learning and adapts.",
+  },
+];
+
+const QUESTIONS = [
+  {
+    q: "You cannot understand the chapter after one long reading. So you read in 5-minute chunks and write your own summary.",
+    opts: ["Skimming", "Modifying your approach", "Self-Test"],
+    a: 1,
+    why: "Changing a strategy that is not working is modifying your approach.",
+  },
+  {
+    q: "You only have 10 minutes. You check the headings, introduction and conclusion to get the big picture.",
+    opts: ["Skimming", "Rehearsing", "Knowing your limits"],
+    a: 0,
+    why: "Browsing headings and key parts for an overview is skimming.",
+  },
+  {
+    q: "You write your own quiz questions and time yourself to see how well you did.",
+    opts: ["Skimming", "Self-Test", "Rehearsing"],
+    a: 1,
+    why: "Creating tests for yourself is a self-test.",
+  },
+  {
+    q: "You imagine being interviewed and explain the lesson in your own words.",
+    opts: ["Rehearsing", "Self-Test", "Modifying your approach"],
+    a: 0,
+    why: "Retelling it in your own words, like an interview, is rehearsing.",
+  },
+  {
+    q: "You admit you do not know Topic 4 yet and plan around the time and materials you have.",
+    opts: ["Skimming", "Rehearsing", "Knowing your limits"],
+    a: 2,
+    why: "An honest look at what you know and have is knowing your limits.",
+  },
+  {
+    q: "Metacognition is commonly defined as...",
+    opts: [
+      "Memorizing facts fast",
+      "Thinking about thinking",
+      "Studying only for exams",
+    ],
+    a: 1,
+    why: "Metacognition = awareness of and control over your own thinking.",
+  },
+];
+
+const TYPES = [
+  {
+    name: "TACIT LEARNER",
+    color: C.dim,
+    desc: "You may not notice your own thinking yet, but you know the extent of your knowledge. Start asking: how do I study?",
+  },
+  {
+    name: "AWARE LEARNER",
+    color: C.blue,
+    desc: "You know some strategies but may not plan how to use them. Try scheduling them.",
+  },
+  {
+    name: "STRATEGIC LEARNER",
+    color: C.green,
+    desc: "You plan your course of action. Next step: reflect while you study and adapt.",
+  },
+  {
+    name: "REFLECTIVE LEARNER",
+    color: C.gold,
+    desc: "You reflect on your thinking while using strategies and adapt to the situation. Great job!",
+  },
+];
+
+// ---------- State ----------
+let scene = "title";
+let page = 0,
+  qi = 0,
+  score = 0,
+  answered = -1,
+  quiz = [];
+let plan = Array(7).fill(-1);
+let buttons = [];
+let time = 0;
+
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function startQuiz() {
+  qi = 0;
+  score = 0;
+  answered = -1;
+  quiz = shuffle(QUESTIONS).map((q) => ({
+    ...q,
+    o: shuffle(q.opts.map((t, i) => ({ t, ok: i === q.a }))),
+  }));
+  scene = "quiz";
+}
+function pick(i) {
+  if (answered >= 0) return;
+  answered = i;
+  if (quiz[qi].o[i].ok) score++;
+}
+function nextQuestion() {
+  qi++;
+  answered = -1;
+  if (qi >= quiz.length) {
+    plan = Array(7).fill(-1);
+    scene = "plan";
+  }
+}
+function cyclePlan(i) {
+  plan[i] = plan[i] >= TECH.length - 1 ? -1 : plan[i] + 1;
+}
+function distinct() {
+  return new Set(plan.filter((n) => n >= 0)).size;
+}
+function typeIndex() {
+  return score <= 2 ? 0 : score <= 4 ? 1 : score === 5 ? 2 : 3;
+}
+function restart() {
+  scene = "title";
+  page = 0;
+}
+
+// ---------- Drawing helpers ----------
+function rect(x, y, w, h, c) {
+  ctx.fillStyle = c;
+  ctx.fillRect(Math.round(x), Math.round(y), w, h);
+}
+
+function text(s, x, y, o = {}) {
+  const { size = 11, color = C.text, align = "left", bold = false } = o;
+  ctx.font = (bold ? "bold " : "") + size + "px " + FONT;
+  ctx.textAlign = align;
+  ctx.textBaseline = "top";
+  ctx.fillStyle = color;
+  ctx.fillText(s, Math.round(x), Math.round(y));
+}
+
+function wrap(s, maxW, size, bold) {
+  ctx.font = (bold ? "bold " : "") + size + "px " + FONT;
+  const out = [];
+  for (const p of s.split("\n")) {
+    let line = "";
+    for (const w of p.split(" ")) {
+      const test = line ? line + " " + w : w;
+      if (ctx.measureText(test).width > maxW && line) {
+        out.push(line);
+        line = w;
+      } else line = test;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+function para(s, x, y, maxW, o = {}) {
+  const size = o.size || 11,
+    lh = o.lh || size + 4;
+  const lines = wrap(s, maxW, size, o.bold);
+  lines.forEach((l, i) => text(l, x, y + i * lh, o));
+  return y + lines.length * lh;
+}
+
+function panel(x, y, w, h, border = C.line) {
+  rect(x - 2, y - 2, w + 4, h + 4, border);
+  rect(x, y, w, h, C.panel);
+}
+
+function button(x, y, w, h, label, fn, o = {}) {
+  const dis = !!o.disabled,
+    size = o.size || 11;
+  rect(x, y + 3, w, h, "#0b0b17");
+  rect(x, y, w, h, dis ? "#3a3a55" : o.fill || C.accent);
+  if (!dis) rect(x, y, w, 2, "rgba(255,255,255,0.35)");
+  const lines = wrap(label, w - 12, size, true),
+    lh = size + 3;
+  const ty = y + (h - lines.length * lh) / 2 + 1;
+  lines.forEach((l, i) =>
+    text(l, x + w / 2, ty + i * lh, {
+      size,
+      bold: true,
+      align: "center",
+      color: dis ? "#7a7a99" : o.color || "#fff",
+    })
+  );
+  if (!dis && fn) buttons.push({ x, y, w, h, fn });
+}
+
+function header(left, right) {
+  rect(0, 0, W, 24, C.panel);
+  rect(0, 24, W, 2, C.line);
+  text(left, 10, 7, { size: 10, bold: true, color: C.gold });
+  if (right)
+    text(right, W - 10, 7, {
+      size: 10,
+      bold: true,
+      align: "right",
+      color: C.text,
+    });
+}
+
+// Pixel-art brain
+const BRAIN = [
+  "...XXXXXX...",
+  "..XXoXXoXX..",
+  ".XXXXoXXXXX.",
+  "XXoXXXXoXXXX",
+  "XXXXoXXXXoXX",
+  "XoXXXXoXXXXX",
+  ".XXXoXXXoXX.",
+  "..XXXXXXXX..",
+  "....XXXX....",
+  "....XXXX....",
+];
+function drawBrain(x, y, s) {
+  BRAIN.forEach((row, j) =>
+    [...row].forEach((ch, i) => {
+      if (ch === "X") rect(x + i * s, y + j * s, s, s, "#ff8fa3");
+      else if (ch === "o") rect(x + i * s, y + j * s, s, s, "#e94560");
+    })
+  );
+  rect(x + 3 * s, y + 5 * s, s, s, C.bg);
+  rect(x + 8 * s, y + 5 * s, s, s, C.bg);
+}
+
+// Static starfield
+const STARS = (() => {
+  let seed = 7,
+    r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: 36 }, () => ({
+    x: Math.floor(r() * W),
+    y: Math.floor(r() * H),
+    s: r() < 0.2 ? 2 : 1,
+  }));
+})();
+
+// ---------- Scenes ----------
+const scenes = {
+  title() {
+    STARS.forEach((s, i) => {
+      if ((Math.floor(time / 500) + i) % 5)
+        rect(s.x, s.y, s.s, s.s, "#ffffff55");
+    });
+    const bob = Math.round(Math.sin(time / 300) * 3);
+    drawBrain(84, 50 + bob, 6);
+    text("METACOGNITION", W / 2, 140, {
+      size: 20,
+      bold: true,
+      align: "center",
+      color: C.accent,
+    });
+    text("QUEST", W / 2, 164, {
+      size: 24,
+      bold: true,
+      align: "center",
+      color: C.gold,
+    });
+    text("Chapter III - Lesson 1", W / 2, 205, {
+      size: 11,
+      align: "center",
+      color: C.blue,
+    });
+    text("Learning To Be a Better Learner", W / 2, 221, {
+      size: 11,
+      align: "center",
+    });
+    button(40, 252, 160, 36, "START LEARNING", () => {
+      page = 0;
+      scene = "learn";
+    });
+    button(40, 302, 160, 30, "SKIP TO QUIZ", startQuiz, {
+      fill: C.line,
+      size: 10,
+    });
+    para(
+      "Based on Understanding the Self (Alata, Caslib, Serafica & Pawilen), Ch. III, Lesson 1.",
+      20,
+      350,
+      200,
+      { size: 9, color: C.dim, align: "left", lh: 12 }
+    );
+  },
+
+  learn() {
+    header("LESSON", page + 1 + "/" + PAGES.length);
+    const p = PAGES[page];
+    panel(12, 38, 216, 296);
+    rect(12, 38, 216, 4, p.color);
+    const y = para(p.title, 22, 52, 196, {
+      size: 13,
+      bold: true,
+      color: p.color,
+      lh: 17,
+    });
+    rect(22, y + 2, 196, 2, C.line);
+    para(p.body, 22, y + 12, 196, { size: 11, lh: 16 });
+    // page dots
+    const dx = W / 2 - (PAGES.length * 12) / 2;
+    PAGES.forEach((_, i) =>
+      rect(dx + i * 12, 346, 8, 4, i === page ? C.gold : C.line)
+    );
+    button(
+      12,
+      360,
+      84,
+      30,
+      "BACK",
+      () => {
+        if (page === 0) scene = "title";
+        else page--;
+      },
+      { fill: C.line }
+    );
+    const last = page === PAGES.length - 1;
+    button(
+      108,
+      360,
+      120,
+      30,
+      last ? "START QUIZ" : "NEXT",
+      () => {
+        if (last) startQuiz();
+        else page++;
+      },
+      { fill: last ? C.green : C.accent, color: last ? "#0b0b17" : "#fff" }
+    );
+  },
+
+  quiz() {
+    const q = quiz[qi];
+    header("QUIZ " + (qi + 1) + "/" + quiz.length, "SCORE " + score);
+    panel(12, 38, 216, 108);
+    para("Choose the best answer:", 22, 46, 196, { size: 9, color: C.dim });
+    para(q.q, 22, 62, 196, { size: 11, lh: 15 });
+    q.o.forEach((opt, i) => {
+      let fill = C.panel2,
+        color = "#fff";
+      if (answered >= 0) {
+        if (opt.ok) {
+          fill = C.green;
+          color = "#0b0b17";
+        } else if (i === answered) {
+          fill = C.red;
+          color = "#0b0b17";
+        } else {
+          fill = "#2a2a44";
+          color = C.dim;
+        }
+      }
+      button(
+        12,
+        160 + i * 44,
+        216,
+        36,
+        opt.t,
+        answered < 0 ? () => pick(i) : null,
+        { fill, color }
+      );
+    });
+    if (answered >= 0) {
+      const good = q.o[answered].ok;
+      text(good ? "Correct!" : "Not quite.", 14, 294, {
+        size: 11,
+        bold: true,
+        color: good ? C.green : C.red,
+      });
+      para(q.why, 14, 309, 212, { size: 10, lh: 13, color: C.text });
+      button(
+        12,
+        358,
+        216,
+        32,
+        qi === quiz.length - 1 ? "FINAL TASK" : "NEXT",
+        nextQuestion,
+        { fill: C.accent }
+      );
+    }
+  },
+
+  plan() {
+    header("FINAL TASK", "7-DAY PLAN");
+    para(
+      "Finals are in 7 days! Tap a day to choose a technique. Use at least 5 different ones.",
+      12,
+      34,
+      216,
+      { size: 10, lh: 13 }
+    );
+    plan.forEach((n, i) => {
+      const y = 82 + i * 34;
+      rect(12, y, 216, 30, C.panel);
+      rect(12, y, 4, 30, n >= 0 ? TECH[n].color : C.line);
+      text("DAY " + (i + 1), 24, y + 10, {
+        size: 11,
+        bold: true,
+        color: C.gold,
+      });
+      text(n >= 0 ? TECH[n].name : "tap to choose...", 80, y + 10, {
+        size: 10,
+        bold: n >= 0,
+        color: n >= 0 ? TECH[n].color : C.dim,
+      });
+      buttons.push({ x: 12, y, w: 216, h: 30, fn: () => cyclePlan(i) });
+    });
+    const d = distinct();
+    text("Techniques used: " + d + "/5", W / 2, 328, {
+      size: 11,
+      bold: true,
+      align: "center",
+      color: d >= 5 ? C.green : C.dim,
+    });
+    button(
+      12,
+      352,
+      216,
+      34,
+      "FINISH",
+      () => {
+        scene = "result";
+      },
+      { disabled: d < 5, fill: C.green, color: "#0b0b17" }
+    );
+  },
+
+  result() {
+    header("RESULTS");
+    const t = TYPES[typeIndex()];
+    text("Quiz score: " + score + "/" + quiz.length, W / 2, 36, {
+      size: 12,
+      bold: true,
+      align: "center",
+    });
+    text("You are a...", W / 2, 58, {
+      size: 10,
+      align: "center",
+      color: C.dim,
+    });
+    text(t.name, W / 2, 72, {
+      size: 15,
+      bold: true,
+      align: "center",
+      color: t.color,
+    });
+    let y = para(t.desc, 16, 96, 208, { size: 10, lh: 13, align: "left" });
+    text("Your 7-day plan", 16, y + 8, { size: 10, bold: true, color: C.gold });
+    y += 24;
+    plan.forEach((n, i) => {
+      text("Day " + (i + 1), 16, y + i * 14, { size: 10, color: C.dim });
+      text(n >= 0 ? TECH[n].name : "-", 64, y + i * 14, {
+        size: 10,
+        color: n >= 0 ? TECH[n].color : C.dim,
+      });
+    });
+    para(
+      "Reflect: What changes did you feel as you used these strategies? (Just for fun - not a real assessment.)",
+      16,
+      300,
+      208,
+      { size: 9, lh: 12, color: C.dim }
+    );
+    button(12, 346, 216, 34, "PLAY AGAIN", restart, { fill: C.accent });
+  },
+};
+
+// ---------- Input ----------
+canvas.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) / scale,
+    y = (e.clientY - r.top) / scale;
+  for (let i = buttons.length - 1; i >= 0; i--) {
+    const b = buttons[i];
+    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+      b.fn();
+      break;
+    }
+  }
+});
+
+// ---------- Main loop ----------
+function frame(ts) {
+  time = ts;
+  buttons = [];
+  rect(0, 0, W, H, C.bg);
+  scenes[scene]();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
